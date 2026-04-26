@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シフト・給料計算・家計簿</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="給料家計簿">
+<meta name="theme-color" content="#2563eb">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Crect width='180' height='180' rx='40' fill='%232563eb'/%3E%3Ctext x='90' y='105' font-size='72' text-anchor='middle' fill='white'%3E￥%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f6f8;margin:0;padding:20px;color:#222}.app{max-width:1200px;margin:auto;background:#fff;padding:24px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.08)}h1{text-align:center;margin-top:0}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}.tab{display:none}.tab.active{display:block}.summary{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}.card{background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:14px;text-align:center}.card span{display:block;color:#666;font-size:13px}.card strong{font-size:22px}.income{color:#15803d}.expense{color:#dc2626}.balance{color:#2563eb}.purple{color:#7c3aed}.section{background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:18px}.row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:center;margin-bottom:10px}input,select,button{padding:10px;border-radius:8px;border:1px solid #d1d5db;font-size:15px}button{background:#2563eb;color:#fff;border:none;font-weight:bold;cursor:pointer}button:hover{background:#1d4ed8}.danger{background:#ef4444}.green{background:#16a34a}.small{font-size:13px;color:#666}.box{padding:14px;border-radius:10px;margin:10px 0}.good{background:#f0fdf4;border-left:6px solid #16a34a}.bad{background:#fef2f2;border-left:6px solid #dc2626}.warn{background:#fff7ed;border-left:6px solid #f97316}.info{background:#eff6ff;border-left:6px solid #2563eb}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}table{width:100%;border-collapse:collapse;margin-top:10px;background:#fff}th,td{border-bottom:1px solid #e5e7eb;padding:10px;text-align:left}th{background:#f1f5f9}.over{color:#dc2626;font-weight:bold}.safe{color:#15803d;font-weight:bold}.progress{height:12px;background:#e5e7eb;border-radius:999px;overflow:hidden}.bar{height:100%;background:#2563eb}.warnbar{background:#f97316}.overbar{background:#dc2626}.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal-head{font-weight:bold;text-align:center;background:#e5e7eb;padding:8px;border-radius:8px}.cal-day{min-height:105px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:6px;font-size:13px}.cal-day.work{border:2px solid #2563eb;background:#eff6ff}.cal-date{font-weight:bold;margin-bottom:4px}.cal-pay{color:#15803d;font-weight:bold}@media(max-width:900px){.summary,.grid2,.row,.tabs{grid-template-columns:1fr}.calendar{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>シフト・給料計算・家計簿</h1>
+
+<div class="tabs">
+  <button onclick="showTab('calendarTab')">シフトカレンダー</button>
+  <button onclick="showTab('salaryTab')">給料計算</button>
+  <button onclick="showTab('budgetTab')">家計簿</button>
+</div>
+
+<div id="calendarTab" class="tab active">
+  <div class="section">
+    <h2>出勤カレンダー</h2>
+    <div class="row">
+      <input type="month" id="calendarMonth" onchange="renderCalendar()">
+      <input type="date" id="planDate">
+      <input type="text" id="planText" placeholder="予定 例：給料日、通院、支払い">
+      <button onclick="addPlan()">日付予定追加</button>
+      <button onclick="renderCalendar()">表示更新</button>
+    </div>
+    <div class="row">
+      <select id="weekPlanDay">
+        <option value="1">毎週月曜</option><option value="2">毎週火曜</option><option value="3">毎週水曜</option><option value="4">毎週木曜</option><option value="5">毎週金曜</option><option value="6">毎週土曜</option><option value="0">毎週日曜</option>
+      </select>
+      <input type="text" id="weekPlanText" placeholder="曜日予定 例：固定休み、通院、買い物">
+      <button onclick="addWeekPlan()">曜日予定追加</button>
+      <button class="danger" onclick="clearWeekPlans()">曜日予定削除</button>
+    </div>
+    <div id="shiftCalendar"></div>
+  </div>
+</div>
+
+<div id="salaryTab" class="tab">
+  <div class="summary">
+    <div class="card"><span>出勤日数</span><strong id="workDays" class="balance">0日</strong></div>
+    <div class="card"><span>実働時間</span><strong id="workHours" class="income">0h</strong></div>
+    <div class="card"><span>残業時間</span><strong id="overHours" class="purple">0h</strong></div>
+    <div class="card"><span>額面給料</span><strong id="grossPay" class="income">¥0</strong></div>
+    <div class="card"><span>交通費</span><strong id="salaryTransport" class="balance">¥0</strong></div>
+    <div class="card"><span>予定手取り</span><strong id="netPay" class="purple">¥0</strong></div>
+  </div>
+
+  <div class="section">
+    <h2>基本設定</h2>
+    <div class="row">
+      <input type="number" id="hourly" placeholder="時給 例：1550">
+      <select id="closingDay"><option value="20">20日締め</option><option value="25">25日締め</option><option value="31">月末締め</option></select>
+      <select id="paydayType"><option value="fixed">給料日固定</option><option value="end">月末払い</option></select>
+      <input type="number" id="payday" placeholder="給料日 例：25">
+      <button onclick="saveShiftSettings()">保存</button>
+    </div>
+    <div id="shiftSettingText" class="small"></div>
+  </div>
+
+  <div class="section">
+    <h2>曜日ごと固定シフト</h2>
+    <div class="row">
+      <select id="tplWeek"><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option><option value="0">日曜</option></select>
+      <input type="time" id="tplStart">
+      <input type="time" id="tplEnd">
+      <input type="number" id="tplBreak" placeholder="休憩分">
+      <button onclick="saveTemplate()">曜日保存</button>
+    </div>
+    <div class="row">
+      <input type="number" id="tplOver" placeholder="残業h">
+      <input type="number" id="tplNight" placeholder="深夜h">
+      <input type="month" id="targetMonth">
+      <button onclick="applyTemplate()">この月に反映</button>
+      <button class="danger" onclick="clearTemplates()">テンプレ削除</button>
+    </div>
+    <div id="templateText" class="small">テンプレ未設定</div>
+  </div>
+
+  <div class="section">
+    <h2>シフト入力・修正</h2>
+    <div class="row">
+      <input type="date" id="shiftDate">
+      <input type="time" id="shiftStart">
+      <input type="time" id="shiftEnd">
+      <input type="number" id="shiftBreak" placeholder="休憩分">
+      <button onclick="addShift()">シフト追加</button>
+    </div>
+    <div class="row">
+      <input type="number" id="shiftOver" placeholder="残業h">
+      <input type="number" id="shiftNight" placeholder="深夜h">
+      <button class="green" onclick="registerPayToBudget()">家計簿へ給料登録</button>
+      <button class="danger" onclick="clearShifts()">シフト全削除</button>
+    </div>
+    <table><thead><tr><th>日付</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実働</th><th>残業</th><th>深夜</th><th>予定額</th><th>操作</th></tr></thead><tbody id="shiftList"></tbody></table>
+  </div>
+
+  <div class="section">
+    <h2>控除・交通費</h2>
+    <div class="row">
+      <input type="number" id="transportDaily" placeholder="交通費（日額）">
+      <select id="transportFree"><option value="1">交通費 非課税</option><option value="0">交通費 課税</option></select>
+      <input type="number" id="tax" placeholder="所得税％ 例：5">
+      <input type="number" id="residentTax" placeholder="住民税（月額）例：10000">
+      <button onclick="saveSalarySettings()">保存</button>
+    </div>
+    <div class="row">
+      <input type="number" id="pension" placeholder="年金％ 例：9.15">
+      <input type="number" id="health" placeholder="健康保険％ 例：5">
+      <input type="number" id="employment" placeholder="雇用保険％ 例：0.6">
+      <input type="number" id="incomeGoal" placeholder="収入目標">
+    </div>
+    <div id="salaryDetail" class="box info">給料計算結果</div>
+  </div>
+</div>
+
+<div id="budgetTab" class="tab">
+  <div class="summary">
+    <div class="card"><span>収入</span><strong id="sumIncome" class="income">¥0</strong></div>
+    <div class="card"><span>支出</span><strong id="sumExpense" class="expense">¥0</strong></div>
+    <div class="card"><span>残高</span><strong id="sumBalance" class="balance">¥0</strong></div>
+    <div class="card"><span>目標差</span><strong id="sumGoal" class="purple">¥0</strong></div>
+  </div>
+  <div class="section"><h2>収入・支出を記録</h2><div class="row"><input type="date" id="recordDate"><select id="recordType" onchange="updateRecordCategory()"><option value="income">収入</option><option value="expense">支出</option></select><select id="recordCategory"></select><input type="number" id="recordAmount" placeholder="金額"><button onclick="addRecord()">追加</button></div></div>
+  <div class="section"><h2>個別予算</h2><div class="row"><select id="budgetCategory"></select><input type="number" id="budgetAmount" placeholder="予算額"><button onclick="setBudget()">予算設定</button></div><div id="budgetList"></div></div>
+  <div class="section"><h2>表示期間</h2><div class="row"><select id="yearFilter" onchange="renderBudget()"></select><select id="monthFilter" onchange="renderBudget()"><option value="all">全月</option><option value="01">1月</option><option value="02">2月</option><option value="03">3月</option><option value="04">4月</option><option value="05">5月</option><option value="06">6月</option><option value="07">7月</option><option value="08">8月</option><option value="09">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select><button onclick="clearFilter()">全期間</button></div></div>
+  <div class="section"><h2>AI分析</h2><div id="aiBox"></div></div>
+  <div class="grid2"><div class="section"><h2>収入項目別</h2><ul id="incomeSummary"></ul></div><div class="section"><h2>支出項目別</h2><ul id="expenseSummary"></ul></div></div>
+  <div class="section"><h2>記録一覧</h2><table><thead><tr><th>日付</th><th>種類</th><th>カテゴリ</th><th>金額</th><th>削除</th></tr></thead><tbody id="recordList"></tbody></table></div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const KEY='shiftSalaryBudgetStableV1';
+const incomeCats=['給与','残業代','副業','失業手当','給付金','ボーナス','その他収入'];
+const expenseCats=['実家','医療','携帯・サブスク','ガソリン','バイク','猫','小遣い','仕事','三井','ゆうちょ','タバコ','食費','交通費','趣味','貯金','その他'];
+let state={weekPlans:[],plans:[],records:[],budgets:{},shifts:[],templates:{},hourly:1550,closingDay:31,paydayType:'fixed',payday:25,transportDaily:0,transportFree:1,tax:5,residentTax:0,pension:9.15,health:5,employment:0.6,incomeGoal:0};
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s)state={...state,...s}}catch(e){console.warn(e)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function yen(n){return '¥'+Math.round(Number(n)||0).toLocaleString()}
+function today(){return new Date().toISOString().slice(0,10)}
+function ym(){return new Date().toISOString().slice(0,7)}
+function showTab(id){document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));$(id).classList.add('active');renderAll()}
+function toMin(t){if(!t)return null;const [h,m]=t.split(':').map(Number);return h*60+m}
+function calcHours(start,end,breakMin){let s=toMin(start),e=toMin(end);if(s===null||e===null)return 0;if(e<=s)e+=1440;return Math.max(0,(e-s-(Number(breakMin)||0))/60)}
+function calcShiftPay(s){return Math.round(state.hourly*(s.hours||0)+state.hourly*1.25*(s.over||0)+state.hourly*1.5*(s.night||0))}
+function shiftStats(){const days=state.shifts.length,work=state.shifts.reduce((a,s)=>a+(+s.hours||0),0),over=state.shifts.reduce((a,s)=>a+(+s.over||0),0),night=state.shifts.reduce((a,s)=>a+(+s.night||0),0),gross=state.shifts.reduce((a,s)=>a+calcShiftPay(s),0),transport=state.transportDaily*days;return{days,work,over,night,gross,transport}}
+function calcSalaryFromShifts(targetShifts){
+ const days=targetShifts.length;
+ const work=targetShifts.reduce((a,s)=>a+(+s.hours||0),0);
+ const over=targetShifts.reduce((a,s)=>a+(+s.over||0),0);
+ const night=targetShifts.reduce((a,s)=>a+(+s.night||0),0);
+ const gross=targetShifts.reduce((a,s)=>a+calcShiftPay(s),0);
+ const transport=state.transportDaily*days;
+ const taxable=state.transportFree?gross:gross+transport;
+ const tax=Math.round(taxable*state.tax/100);
+ const pension=Math.round(taxable*state.pension/100);
+ const health=Math.round(taxable*state.health/100);
+ const employment=Math.round(taxable*state.employment/100);
+ const resident=Number(state.residentTax)||0;
+ const deduction=tax+pension+health+employment+resident;
+ return{days,work,over,night,gross,transport,tax,pension,health,employment,resident,deduction,net:gross+transport-deduction};
+}
+function salaryCalc(){return calcSalaryFromShifts(state.shifts)}
+function salaryCalcForMonth(month){
+ const target=state.shifts.filter(s=>s.date && s.date.slice(0,7)===month);
+ return calcSalaryFromShifts(target);
+}
+function payDate(month){
+  let parts = String(month || ym()).split('-').map(Number);
+  let y = parts[0];
+  let m = parts[1];
+  m = m + 1;
+  if(m > 12){m = 1; y = y + 1;}
+  const last = new Date(y, m, 0).getDate();
+  const d = state.paydayType === 'end' ? last : Math.min(Number(state.payday)||25, last);
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+function addPlan(){
+  const date=$('planDate').value;
+  const text=$('planText').value.trim();
+  if(!date||!text)return alert('日付と予定を入力');
+  state.plans.push({date,text});
+  $('planText').value='';
+  save();renderCalendar();
+}
+function deletePlan(i){state.plans.splice(i,1);save();renderCalendar();}
+function addWeekPlan(){
+  const day=$('weekPlanDay').value;
+  const text=$('weekPlanText').value.trim();
+  if(!text)return alert('曜日予定を入力');
+  state.weekPlans.push({day,text});
+  $('weekPlanText').value='';
+  save();renderCalendar();
+}
+function clearWeekPlans(){
+  if(confirm('曜日予定を全部削除しますか？')){
+    state.weekPlans=[];
+    save();renderCalendar();
+  }
+}
+function fill(){['hourly','payday','transportDaily','tax','residentTax','pension','health','employment','incomeGoal'].forEach(id=>$(id).value=state[id]||'');$('closingDay').value=String(state.closingDay);$('paydayType').value=state.paydayType;$('transportFree').value=String(state.transportFree);$('recordDate').value=today();$('shiftDate').value=today();$('targetMonth').value=ym();$('calendarMonth').value=ym();updateRecordCategory();updateBudgetCategory()}
+function saveShiftSettings(){state.hourly=Number($('hourly').value)||0;state.closingDay=Number($('closingDay').value)||31;state.paydayType=$('paydayType').value;state.payday=Number($('payday').value)||25;save();renderAll()}
+function saveSalarySettings(){['transportDaily','tax','residentTax','pension','health','employment','incomeGoal'].forEach(id=>state[id]=Number($(id).value)||0);state.transportFree=Number($('transportFree').value);save();renderAll()}
+function saveTemplate(){const w=$('tplWeek').value,start=$('tplStart').value,end=$('tplEnd').value,breakMin=Number($('tplBreak').value)||0,over=Number($('tplOver').value)||0,night=Number($('tplNight').value)||0;if(!start||!end)return alert('出勤・退勤を入力');state.templates[w]={start,end,breakMin,over,night,hours:calcHours(start,end,breakMin)};save();renderAll()}
+function clearTemplates(){if(confirm('テンプレを削除しますか？')){state.templates={};save();renderAll()}}
+function applyTemplate(){const month=$('targetMonth').value;if(!month)return alert('月を選択');let[y,m]=month.split('-').map(Number);const last=new Date(y,m,0).getDate();for(let d=1;d<=last;d++){const dt=new Date(y,m-1,d),w=String(dt.getDay()),t=state.templates[w];if(t){const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(!state.shifts.some(s=>s.date===date))state.shifts.push({date,...t})}}save();renderAll()}
+function addShift(){const date=$('shiftDate').value,start=$('shiftStart').value,end=$('shiftEnd').value,breakMin=Number($('shiftBreak').value)||0,over=Number($('shiftOver').value)||0,night=Number($('shiftNight').value)||0;if(!date||!start||!end)return alert('日付・出勤・退勤を入力');state.shifts.push({date,start,end,breakMin,over,night,hours:calcHours(start,end,breakMin)});save();renderAll()}
+function editShift(i){const s=state.shifts[i];const date=prompt('日付 YYYY-MM-DD',s.date)||s.date,start=prompt('出勤 HH:MM',s.start)||s.start,end=prompt('退勤 HH:MM',s.end)||s.end,breakMin=Number(prompt('休憩分',s.breakMin))||0,over=Number(prompt('残業時間',s.over))||0,night=Number(prompt('深夜時間',s.night))||0;state.shifts[i]={date,start,end,breakMin,over,night,hours:calcHours(start,end,breakMin)};save();renderAll()}
+function quickEditShift(i,field){const s=state.shifts[i];const label={start:'出勤 HH:MM',end:'退勤 HH:MM',over:'残業h',night:'深夜h',breakMin:'休憩分'}[field];const v=prompt(label,s[field]??'');if(v===null)return;if(field==='start'||field==='end')s[field]=v;else s[field]=Number(v)||0;s.hours=calcHours(s.start,s.end,s.breakMin);save();renderAll()}
+function delShift(i){state.shifts.splice(i,1);save();renderAll()}
+function clearShifts(){if(confirm('シフトを全部削除しますか？')){state.shifts=[];save();renderAll()}}
+function registerPayToBudget(){const c=salaryCalc();if(c.gross<=0)return alert('シフトがありません');const month=$('targetMonth').value||ym();const date=payDate(month);if(confirm(`${month}分の給料 ${yen(c.gross)} を ${date} の収入として登録しますか？\n※家計簿には交通費を含めません。`)){state.records.push({date,type:'income',category:'給与',amount:c.gross,fromShift:true});save();showTab('budgetTab')}}
+function renderShift(){const c=salaryCalc();state.shifts.sort((a,b)=>a.date.localeCompare(b.date));$('workDays').textContent=c.days+'日';$('workHours').textContent=c.work.toFixed(2)+'h';$('overHours').textContent=c.over.toFixed(2)+'h';$('grossPay').textContent=yen(c.gross);$('salaryTransport').textContent=yen(c.transport);$('netPay').textContent=yen(c.net);$('shiftSettingText').textContent=`時給 ${yen(state.hourly)} / 締め日 ${state.closingDay===31?'月末':state.closingDay+'日'} / 給料日 ${state.paydayType==='end'?'月末':state.payday+'日'}`;const names={0:'日',1:'月',2:'火',3:'水',4:'木',5:'金',6:'土'};$('templateText').textContent=Object.entries(state.templates).map(([w,t])=>`${names[w]} ${t.start}-${t.end} 休憩${t.breakMin}分 残業${t.over}h 深夜${t.night}h`).join(' / ')||'テンプレ未設定';$('shiftList').innerHTML='';state.shifts.forEach((s,i)=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${s.date}</td><td onclick="quickEditShift(${i},'start')" style="cursor:pointer;text-decoration:underline">${s.start}</td><td onclick="quickEditShift(${i},'end')" style="cursor:pointer;text-decoration:underline">${s.end}</td><td onclick="quickEditShift(${i},'breakMin')" style="cursor:pointer;text-decoration:underline">${s.breakMin||0}分</td><td>${(s.hours||0).toFixed(2)}h</td><td onclick="quickEditShift(${i},'over')" style="cursor:pointer;text-decoration:underline">${s.over||0}h</td><td onclick="quickEditShift(${i},'night')" style="cursor:pointer;text-decoration:underline">${s.night||0}h</td><td>${yen(calcShiftPay(s))}</td><td><button onclick="editShift(${i})">全修正</button> <button class="danger" onclick="delShift(${i})">削除</button></td>`;$('shiftList').appendChild(tr)});renderCalendar()}
+function renderCalendar(){
+ const box=$('shiftCalendar');
+ const month=$('calendarMonth').value||$('targetMonth').value||ym();
+ const[y,m]=month.split('-').map(Number);
+ const first=new Date(y,m-1,1).getDay(),last=new Date(y,m,0).getDate(),week=['日','月','火','水','木','金','土'];
+ // カレンダー表示月に入る給料日を出す
+ // 例：5月カレンダーには「4月分 → 5月支給」を表示
+ let py=y;
+ let pm=m-1;
+ if(pm<1){pm=12;py--;}
+ const prevMonth=`${py}-${String(pm).padStart(2,'0')}`;
+ const salaryDate=payDate(prevMonth);
+ let html='<div class="calendar">'+week.map(w=>`<div class="cal-head">${w}</div>`).join('');
+ for(let i=0;i<first;i++)html+='<div class="cal-day"></div>';
+ for(let d=1;d<=last;d++){
+  const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  const s=state.shifts.find(x=>x.date===date);
+  const plans=state.plans.map((p,idx)=>({...p,idx})).filter(p=>p.date===date);
+  const weekdayPlans=(state.weekPlans||[]).filter(p=>Number(p.day)===new Date(y,m-1,d).getDay());
+  const isPayday=date===salaryDate;
+  let content=`<div class="cal-date">${d}日</div>`;
+  if(isPayday){
+    // 表示月の給料日は「先月分シフト」の給料を表示
+    const sal=salaryCalcForMonth(prevMonth);
+    content+=`<div class="cal-pay">給料日</div><div style="font-size:12px">対象：${prevMonth}分</div><div style="font-size:12px">出勤：${sal.days}日</div><div style="font-size:12px">支給額：${yen(sal.gross+sal.transport)}</div><div style="font-size:12px;color:#7c3aed;font-weight:bold">手取り：${yen(sal.net)}</div>`;
+  }
+  if(s)content+=`<div>${s.start}〜${s.end}</div><div>実働 ${(s.hours||0).toFixed(2)}h</div><div>残業 ${s.over||0}h</div><div class="cal-pay">${yen(calcShiftPay(s))}</div>`;
+  plans.forEach(p=>{content+=`<div style="margin-top:4px;background:#fff7ed;border-radius:6px;padding:3px">予定：${p.text} <button class="danger" style="padding:2px 5px;font-size:11px" onclick="deletePlan(${p.idx})">×</button></div>`});
+  weekdayPlans.forEach(p=>{content+=`<div style="margin-top:4px;background:#ecfdf5;border-radius:6px;padding:3px">毎週：${p.text}</div>`});
+  html+=`<div class="cal-day ${s||isPayday?'work':''}">${content}</div>`;
+ }
+ box.innerHTML=html+'</div>';
+}
+function renderSalary(){const c=salaryCalc();$('salaryDetail').innerHTML=`額面給料：${yen(c.gross)}<br><b style="font-size:18px;color:#2563eb">交通費合計：${yen(c.transport)}</b>（日額${yen(state.transportDaily)} × 出勤${c.days}日）<br>控除合計：${yen(c.deduction)}［所得税 ${yen(c.tax)}・住民税 ${yen(c.resident)}・年金 ${yen(c.pension)}・健康保険 ${yen(c.health)}・雇用保険 ${yen(c.employment)}］<br><b>予定手取り：${yen(c.net)}</b><br>支払予定日：${payDate($('targetMonth').value||ym())}`}
+function updateRecordCategory(){const list=$('recordType').value==='income'?incomeCats:expenseCats;$('recordCategory').innerHTML='';list.forEach(c=>$('recordCategory').add(new Option(c,c)))}
+function updateBudgetCategory(){$('budgetCategory').innerHTML='';expenseCats.forEach(c=>$('budgetCategory').add(new Option(c,c)))}
+function addRecord(){const date=$('recordDate').value,type=$('recordType').value,category=$('recordCategory').value,amount=Number($('recordAmount').value)||0;if(!date||amount<=0)return alert('日付と金額を入力');state.records.push({date,type,category,amount});$('recordAmount').value='';save();renderBudget()}
+function delRecord(i){state.records.splice(i,1);save();renderBudget()}
+function setBudget(){const c=$('budgetCategory').value,a=Number($('budgetAmount').value)||0;if(a<=0)return alert('予算額を入力');state.budgets[c]=a;$('budgetAmount').value='';save();renderBudget()}
+function delBudget(c){delete state.budgets[c];save();renderBudget()}
+function updateYearFilter(){const cur=$('yearFilter').value;const years=[...new Set(state.records.map(r=>r.date.slice(0,4)))];const y=new Date().getFullYear().toString();if(!years.includes(y))years.push(y);years.sort();$('yearFilter').innerHTML='<option value="all">全年</option>';years.forEach(v=>$('yearFilter').add(new Option(v+'年',v)));if(cur)$('yearFilter').value=cur}
+function filteredRecords(){const y=$('yearFilter').value,m=$('monthFilter').value;return state.records.filter(r=>(y==='all'||r.date.slice(0,4)===y)&&(m==='all'||r.date.slice(5,7)===m))}
+function clearFilter(){$('yearFilter').value='all';$('monthFilter').value='all';renderBudget()}
+function buildAI(income,expense,expCat){const bal=income-expense;let html=`<div class="box ${bal>=0?'good':'bad'}"><b>判定：</b>${bal>=0?'黒字':'赤字'}　収入 ${yen(income)} / 支出 ${yen(expense)} / 残高 ${yen(bal)}</div>`;const warn=Object.entries(state.budgets).filter(([c,b])=>(expCat[c]||0)>=b*.8);if(warn.length)html+=`<div class="box warn"><b>予算警告：</b><ul>${warn.map(([c,b])=>`<li>${c}：${yen(expCat[c]||0)} / ${yen(b)}</li>`).join('')}</ul></div>`;return html}
+function renderBudget(){updateYearFilter();const rec=filteredRecords();let income=0,expense=0,incCat={},expCat={};rec.forEach(r=>{if(r.type==='income'){income+=r.amount;incCat[r.category]=(incCat[r.category]||0)+r.amount}else{expense+=r.amount;expCat[r.category]=(expCat[r.category]||0)+r.amount}});$('sumIncome').textContent=yen(income);$('sumExpense').textContent=yen(expense);$('sumBalance').textContent=yen(income-expense);$('sumGoal').textContent=yen(income-state.incomeGoal);$('incomeSummary').innerHTML=Object.entries(incCat).sort((a,b)=>b[1]-a[1]).map(([c,s])=>`<li>${c}：${yen(s)}</li>`).join('')||'<li>収入データなし</li>';$('expenseSummary').innerHTML=Object.entries(expCat).sort((a,b)=>b[1]-a[1]).map(([c,s])=>`<li>${c}：${yen(s)}</li>`).join('')||'<li>支出データなし</li>';$('budgetList').innerHTML=Object.entries(state.budgets).map(([c,b])=>{const u=expCat[c]||0,remain=b-u,rate=b?Math.min(u/b*100,100):0;return `<p><b>${c}</b> 予算 ${yen(b)} / 使用 ${yen(u)} / 残り <span class="${remain<0?'over':'safe'}">${yen(remain)}</span> <button class="danger" onclick="delBudget('${c}')">削除</button><div class="progress"><div class="bar ${remain<0?'overbar':rate>=80?'warnbar':''}" style="width:${rate}%"></div></div></p>`}).join('')||'<p>予算未設定</p>';$('aiBox').innerHTML=buildAI(income,expense,expCat);$('recordList').innerHTML='';rec.forEach(r=>{const i=state.records.indexOf(r);const tr=document.createElement('tr');tr.innerHTML=`<td>${r.date}</td><td>${r.type==='income'?'収入':'支出'}</td><td>${r.category}${r.fromShift?'（シフト連動）':''}</td><td>${yen(r.amount)}</td><td><button class="danger" onclick="delRecord(${i})">削除</button></td>`;$('recordList').appendChild(tr)})}
+function renderAll(){renderShift();renderSalary();renderBudget()}
+load();fill();renderAll();
+</script>
+</body>
+</html>
